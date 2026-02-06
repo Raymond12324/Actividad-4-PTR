@@ -7,6 +7,17 @@ from dataclasses import dataclass
 from typing import Optional
 
 # =========================
+# COLORES
+# =========================
+class Colors:
+    RED = '\033[91m'
+    GREEN = '\033[92m'
+    YELLOW = '\033[93m'
+    BLUE = '\033[94m'
+    CYAN = '\033[96m'
+    RESET = '\033[0m'
+
+# =========================
 # PARÁMETROS STR
 # =========================
 DEADLINE = 1.5            # segundos máximos permitidos para procesar un evento
@@ -67,20 +78,20 @@ def event_generator_from_csv():
 
                 if event is None:
                     stats["bad_rows"] += 1
-                    print(f"[GENERADOR] Fila inválida (saltada): {row}")
+                    print(f"{Colors.RED}[GENERADOR] Fila inválida (saltada): {row}{Colors.RESET}")
                     continue
 
                 event_buffer.put(event)
                 stats["events_generated"] += 1
-                print(f"[GENERADOR] Evento {event.asset.upper()} generado (${event.price_usd}) | ts={event.csv_timestamp}")
+                print(f"{Colors.CYAN}[GENERADOR] Evento {event.asset.upper()} generado (${event.price_usd}) | ts={event.csv_timestamp}{Colors.RESET}")
 
                 # Simula llegada periódica de ticks (tiempo real)
                 time.sleep(TICK_INTERVAL)
 
     except FileNotFoundError:
-        print(f"[ERROR] No se encontró el archivo CSV: {CSV_PATH}")
+        print(f"{Colors.RED}[ERROR] No se encontró el archivo CSV: {CSV_PATH}{Colors.RESET}")
     except Exception as e:
-        print(f"[ERROR] Problema leyendo el CSV: {e}")
+        print(f"{Colors.RED}[ERROR] Problema leyendo el CSV: {e}{Colors.RESET}")
     finally:
         event_buffer.put(None)
 
@@ -106,19 +117,20 @@ def real_time_processor():
         if response_time <= DEADLINE:
             stats["on_time"] += 1
             status = "A TIEMPO"
+            print(f"{Colors.GREEN}[STR] {event.asset.upper()} ${event.price_usd} -> {status} ({response_time:.3f}s) | csv_ts={event.csv_timestamp}{Colors.RESET}")
         else:
             stats["missed_deadline"] += 1
             status = "FUERA DE TIEMPO"
+            print(f"{Colors.RED}[STR] {event.asset.upper()} ${event.price_usd} -> {status} ({response_time:.3f}s) | csv_ts={event.csv_timestamp}{Colors.RESET}")
 
-        print(f"[STR] {event.asset.upper()} ${event.price_usd} -> {status} ({response_time:.3f}s) | csv_ts={event.csv_timestamp}")
         event_buffer.task_done()
 
 # =========================
 # MAIN
 # =========================
 if __name__ == "__main__":
-    print("Iniciando STR con datos desde CSV\n")
-    print(f"CSV: {CSV_PATH} | DEADLINE={DEADLINE}s | TICK_INTERVAL={TICK_INTERVAL}s\n")
+    print(f"{Colors.YELLOW}Iniciando STR con datos desde CSV\n{Colors.RESET}")
+    print(f"{Colors.BLUE}CSV: {CSV_PATH} | DEADLINE={DEADLINE}s | TICK_INTERVAL={TICK_INTERVAL}s\n{Colors.RESET}")
 
     t_gen = threading.Thread(target=event_generator_from_csv, name="CSVGenerator")
     t_proc = threading.Thread(target=real_time_processor, name="RTProcessor")
@@ -130,10 +142,10 @@ if __name__ == "__main__":
     event_buffer.join()
     t_proc.join()
 
-    print("===== RESUMEN =====")
+    print(f"\n{Colors.YELLOW}===== RESUMEN ====={Colors.RESET}")
     print(f"Filas leídas:         {stats['rows_read']}")
     print(f"Eventos generados:    {stats['events_generated']}")
     print(f"Eventos procesados:   {stats['events_processed']}")
-    print(f"A tiempo:            {stats['on_time']}")
-    print(f"Fuera de tiempo:     {stats['missed_deadline']}")
-    print(f"Filas inválidas:      {stats['bad_rows']}")
+    print(f"{Colors.GREEN}A tiempo:            {stats['on_time']}{Colors.RESET}")
+    print(f"{Colors.RED}Fuera de tiempo:     {stats['missed_deadline']}{Colors.RESET}")
+    print(f"{Colors.RED}Filas inválidas:      {stats['bad_rows']}{Colors.RESET}")
