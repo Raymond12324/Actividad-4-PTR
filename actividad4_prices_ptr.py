@@ -10,8 +10,8 @@ from typing import Optional
 # PARÁMETROS STR
 # =========================
 DEADLINE = 1.5            # segundos máximos permitidos para procesar un evento
-TICK_INTERVAL = 0.1       # cada cuánto "liberamos" eventos del CSV (simula tiempo real)
-CSV_PATH = "prices.csv"   # ponga aquí la ruta si está en otra carpeta
+TICK_INTERVAL = 0.1       # cada cuanto se libera un evento del CSV
+CSV_PATH = "prices.csv"   # ruta
 
 event_buffer = queue.Queue()
 stop_flag = threading.Event()
@@ -35,7 +35,7 @@ class PriceEvent:
 def parse_row(row: dict) -> Optional[PriceEvent]:
     """
     Convierte una fila del CSV a un evento válido.
-    Si la fila está mala, retorna None (detección de errores).
+    Retorna None si la fila es invalida.
     """
     try:
         csv_ts = (row.get("timestamp") or "").strip()
@@ -51,7 +51,7 @@ def parse_row(row: dict) -> Optional[PriceEvent]:
         return None
 
 # =========================
-# GENERADOR DE EVENTOS (desde CSV)
+# GENERADOR DE EVENTOS
 # =========================
 def event_generator_from_csv():
     try:
@@ -82,7 +82,6 @@ def event_generator_from_csv():
     except Exception as e:
         print(f"[ERROR] Problema leyendo el CSV: {e}")
     finally:
-        # Sentinel para cerrar el procesador
         event_buffer.put(None)
 
 # =========================
@@ -97,8 +96,7 @@ def real_time_processor():
 
         start = time.time()
 
-        # Simulación de carga de procesamiento (para que existan misses)
-        # Ajuste el rango si quiere más/menos "FUERA DE TIEMPO"
+        # Simulación de carga de procesamiento
         time.sleep(random.uniform(0.10, 0.55))
 
         finish = time.time()
@@ -119,7 +117,7 @@ def real_time_processor():
 # MAIN
 # =========================
 if __name__ == "__main__":
-    print("Iniciando STR con datos desde CSV (sin API)\n")
+    print("Iniciando STR con datos desde CSV\n")
     print(f"CSV: {CSV_PATH} | DEADLINE={DEADLINE}s | TICK_INTERVAL={TICK_INTERVAL}s\n")
 
     t_gen = threading.Thread(target=event_generator_from_csv, name="CSVGenerator")
@@ -132,7 +130,6 @@ if __name__ == "__main__":
     event_buffer.join()
     t_proc.join()
 
-    print("\nSistema finalizado.\n")
     print("===== RESUMEN =====")
     print(f"Filas leídas:         {stats['rows_read']}")
     print(f"Eventos generados:    {stats['events_generated']}")
